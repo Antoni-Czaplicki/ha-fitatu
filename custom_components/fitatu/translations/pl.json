@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zaloguj się do Fitatu",
+        "description": "Zaloguj się bezpośrednio swoim kontem Fitatu. Hasło służy wyłącznie do uzyskania tokenów sesji i nie jest zapisywane.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło",
+          "region": "Region Fitatu"
+        },
+        "data_description": {
+          "email": "Adres e-mail powiązany z Twoim kontem Fitatu",
+          "password": "Używane jednorazowo do logowania; Home Assistant zapisuje tylko tokeny sesji",
+          "region": "Regionalny serwer Fitatu dla Twojego konta"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj się ponownie do Fitatu",
+        "description": "Sesja Fitatu dla konta {email} wygasła. Zaloguj się ponownie, aby uzyskać nowe tokeny.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy adres e-mail lub hasło.",
+      "cannot_connect": "Nie można połączyć się z Fitatu.",
+      "service_error": "Fitatu zwróciło nieoczekiwaną odpowiedź."
+    },
+    "abort": {
+      "already_configured": "To konto Fitatu jest już skonfigurowane.",
+      "single_instance_allowed": "Fitatu jest już skonfigurowane.",
+      "reauth_successful": "Sesja Fitatu została odświeżona.",
+      "wrong_account": "Zalogowano się na inne konto Fitatu niż skonfigurowane."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje Fitatu",
+        "data": {
+          "scan_interval_minutes": "Częstotliwość odświeżania",
+          "history_days": "Liczba dni poprawianej historii"
+        },
+        "data_description": {
+          "scan_interval_minutes": "Jak często odświeżać dzisiejsze czujniki.",
+          "history_days": "Co godzinę statystyki dzienne z tylu ostatnich dni (łącznie z dziś) są importowane ponownie, więc późne zmiany są uwzględniane. Maksymalnie 31."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "pl-pl": "Polska (pl-pl)",
+        "en-gb": "Wielka Brytania / Międzynarodowy (en-gb)",
+        "en-us": "Stany Zjednoczone (en-us)",
+        "de-de": "Niemcy (de-de)",
+        "es-es": "Hiszpania (es-es)",
+        "fr-fr": "Francja (fr-fr)",
+        "it-it": "Włochy (it-it)",
+        "nl-nl": "Holandia (nl-nl)",
+        "pt-pt": "Portugalia (pt-pt)",
+        "cs-cz": "Czechy (cs-cz)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "calories_logged": {
+        "name": "Kalorie zapisane dziś"
+      },
+      "protein_logged": {
+        "name": "Białko zapisane dziś"
+      },
+      "fat_logged": {
+        "name": "Tłuszcz zapisany dziś"
+      },
+      "carbs_logged": {
+        "name": "Węglowodany zapisane dziś"
+      },
+      "calories_target": {
+        "name": "Cel kalorii"
+      },
+      "protein_target": {
+        "name": "Cel białka"
+      },
+      "fat_target": {
+        "name": "Cel tłuszczu"
+      },
+      "carbs_target": {
+        "name": "Cel węglowodanów"
+      },
+      "calories_remaining": {
+        "name": "Pozostałe kalorie"
+      },
+      "water": {
+        "name": "Woda dziś"
+      },
+      "meals": {
+        "name": "Posiłki dziś"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Sesja Fitatu wygasła i nie udało się jej odświeżyć."
+    },
+    "update_failed": {
+      "message": "Nie udało się odczytać dzisiejszego podsumowania Fitatu: {error}"
+    }
+  }
+}

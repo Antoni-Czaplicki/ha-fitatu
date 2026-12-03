@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Fitatu",
+        "description": "Sign in directly with your Fitatu account. Your password is used only to obtain session tokens and is not stored.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "region": "Fitatu region"
+        },
+        "data_description": {
+          "email": "Email address associated with your Fitatu account",
+          "password": "Used once to sign in; Home Assistant only stores the session tokens",
+          "region": "Regional Fitatu server for your account"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Fitatu",
+        "description": "Your Fitatu session for {email} expired. Sign in again to obtain fresh tokens.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid email or password.",
+      "cannot_connect": "Could not reach Fitatu.",
+      "service_error": "Fitatu returned an unexpected response."
+    },
+    "abort": {
+      "already_configured": "This Fitatu account is already configured.",
+      "single_instance_allowed": "Fitatu is already configured.",
+      "reauth_successful": "Fitatu session was refreshed.",
+      "wrong_account": "Signed in to a different Fitatu account than the configured one."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fitatu options",
+        "data": {
+          "scan_interval_minutes": "Polling interval",
+          "history_days": "Days of history to keep corrected"
+        },
+        "data_description": {
+          "scan_interval_minutes": "How often today's sensors are refreshed.",
+          "history_days": "Every hour the daily statistics for this many past days (including today) are re-imported, so late edits are reflected. Maximum 31."
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "pl-pl": "Poland (pl-pl)",
+        "en-gb": "United Kingdom / International (en-gb)",
+        "en-us": "United States (en-us)",
+        "de-de": "Germany (de-de)",
+        "es-es": "Spain (es-es)",
+        "fr-fr": "France (fr-fr)",
+        "it-it": "Italy (it-it)",
+        "nl-nl": "Netherlands (nl-nl)",
+        "pt-pt": "Portugal (pt-pt)",
+        "cs-cz": "Czechia (cs-cz)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "calories_logged": {
+        "name": "Calories logged today"
+      },
+      "protein_logged": {
+        "name": "Protein logged today"
+      },
+      "fat_logged": {
+        "name": "Fat logged today"
+      },
+      "carbs_logged": {
+        "name": "Carbs logged today"
+      },
+      "calories_target": {
+        "name": "Calorie target"
+      },
+      "protein_target": {
+        "name": "Protein target"
+      },
+      "fat_target": {
+        "name": "Fat target"
+      },
+      "carbs_target": {
+        "name": "Carbs target"
+      },
+      "calories_remaining": {
+        "name": "Calories remaining"
+      },
+      "water": {
+        "name": "Water today"
+      },
+      "meals": {
+        "name": "Meals today"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Your Fitatu session expired and could not be refreshed."
+    },
+    "update_failed": {
+      "message": "Could not read today's Fitatu summary: {error}"
+    }
+  }
+}

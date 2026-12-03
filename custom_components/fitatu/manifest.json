@@ -1,0 +1,14 @@
+{
+  "domain": "fitatu",
+  "name": "Fitatu",
+  "codeowners": ["@Antoni-Czaplicki"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/Antoni-Czaplicki/ha-fitatu",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Antoni-Czaplicki/ha-fitatu/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
