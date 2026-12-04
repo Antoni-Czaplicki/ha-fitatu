@@ -20,7 +20,8 @@
         "description": "Sesja Fitatu dla konta {email} wygasła. Zaloguj się ponownie, aby uzyskać nowe tokeny.",
         "data": {
           "email": "E-mail",
-          "password": "Hasło"
+          "password": "Hasło",
+          "region": "Region Fitatu"
         }
       }
     },

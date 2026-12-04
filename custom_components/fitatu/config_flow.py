@@ -167,46 +167,65 @@ class FitatuConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         entry = self._get_reauth_entry()
-        region = entry.data.get(CONF_REGION, DEFAULT_REGION)
+        is_legacy = CONF_USER_ID not in entry.data
+        default_region = entry.data.get(CONF_REGION) or _default_region_for_hass(
+            self.hass
+        )
         errors: dict[str, str] = {}
         if user_input is not None:
             email = user_input[CONF_EMAIL].strip()
             password = user_input[CONF_PASSWORD]
+            region = user_input.get(CONF_REGION, default_region)
             tokens, error = await _async_authenticate(
                 self.hass, email, password, region
             )
             if error is None and tokens is not None:
                 await self.async_set_unique_id(tokens.user_id)
-                self._abort_if_unique_id_mismatch(reason="wrong_account")
+                if not is_legacy:
+                    self._abort_if_unique_id_mismatch(reason="wrong_account")
+                new_data = {
+                    CONF_EMAIL: email,
+                    CONF_REGION: region,
+                    CONF_USER_ID: tokens.user_id,
+                    CONF_ACCESS_TOKEN: tokens.access_token,
+                    CONF_REFRESH_TOKEN: tokens.refresh_token,
+                }
+                if is_legacy:
+                    self.hass.config_entries.async_update_entry(
+                        entry, unique_id=tokens.user_id
+                    )
                 return self.async_update_reload_and_abort(
                     entry,
                     title=email,
-                    data_updates={
-                        CONF_EMAIL: email,
-                        CONF_USER_ID: tokens.user_id,
-                        CONF_ACCESS_TOKEN: tokens.access_token,
-                        CONF_REFRESH_TOKEN: tokens.refresh_token,
-                    },
+                    data=new_data,
                 )
             errors["base"] = error or "service_error"
 
-        suggested_email = (
-            user_input[CONF_EMAIL]
-            if user_input is not None
-            else entry.data.get(CONF_EMAIL, "")
-        )
+        suggested: dict[str, Any] = {
+            CONF_EMAIL: (
+                user_input[CONF_EMAIL]
+                if user_input is not None
+                else entry.data.get(CONF_EMAIL, "")
+            )
+        }
+        schema_fields: dict[Any, Any] = {
+            vol.Required(CONF_EMAIL): EMAIL_SELECTOR,
+            vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
+        }
+        if is_legacy:
+            schema_fields[vol.Required(CONF_REGION)] = REGION_SELECTOR
+            suggested[CONF_REGION] = (
+                user_input.get(CONF_REGION, default_region)
+                if user_input is not None
+                else default_region
+            )
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
-                    {
-                        vol.Required(CONF_EMAIL): EMAIL_SELECTOR,
-                        vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
-                    }
-                ),
-                {CONF_EMAIL: suggested_email},
+                vol.Schema(schema_fields),
+                suggested,
             ),
-            description_placeholders={"email": entry.data.get(CONF_EMAIL, "")},
+            description_placeholders={"email": entry.data.get(CONF_EMAIL) or "Fitatu"},
             errors=errors,
         )
 

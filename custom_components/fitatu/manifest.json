@@ -1,6 +1,7 @@
 {
   "domain": "fitatu",
   "name": "Fitatu",
+  "categories": ["health_wellbeing"],
   "codeowners": ["@Antoni-Czaplicki"],
   "config_flow": true,
   "dependencies": ["recorder"],

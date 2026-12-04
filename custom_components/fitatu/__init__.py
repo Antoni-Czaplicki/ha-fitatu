@@ -6,6 +6,7 @@ from datetime import timedelta
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 
@@ -21,6 +22,7 @@ from .const import (
     DEFAULT_REGION,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DEFAULT_TIMEZONE,
+    DOMAIN,
     STATISTICS_IMPORT_INTERVAL_MINUTES,
 )
 from .coordinator import FitatuConfigEntry, FitatuCoordinator, FitatuRuntimeData
@@ -31,6 +33,10 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: FitatuConfigEntry) -> bool:
     """Set up Fitatu from a config entry."""
+    if CONF_USER_ID not in entry.data or CONF_ACCESS_TOKEN not in entry.data:
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="invalid_auth"
+        )
 
     @callback
     def _persist_refreshed_tokens(tokens: FitatuTokens) -> None:

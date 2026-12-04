@@ -255,3 +255,35 @@ async def test_options_flow(
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.coordinator.update_interval.total_seconds() == 300
     await async_wait_recording_done(hass)
+
+
+async def test_legacy_broccoli_entry_migrates_via_reauth(
+    hass: HomeAssistant, warsaw, aioclient_mock
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="https://fitatu.example.com",
+        data={"base_url": "https://fitatu.example.com", "token": "old-bridge-token"},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == ["reauth"]
+
+    aioclient_mock.post(
+        LOGIN_URL, json={"token": ACCESS_TOKEN, "refresh_token": REFRESH_TOKEN}
+    )
+    mock_fitatu_days(aioclient_mock)
+    result = await hass.config_entries.flow.async_configure(
+        flows[0]["flow_id"],
+        {"email": EMAIL, "password": "pw", "region": REGION},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert entry.unique_id == USER_ID
+    assert entry.data == DEFAULT_ENTRY_DATA
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.state is ConfigEntryState.LOADED
+    await async_wait_recording_done(hass)

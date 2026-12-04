@@ -20,7 +20,8 @@
         "description": "Your Fitatu session for {email} expired. Sign in again to obtain fresh tokens.",
         "data": {
           "email": "Email",
-          "password": "Password"
+          "password": "Password",
+          "region": "Fitatu region"
         }
       }
     },
