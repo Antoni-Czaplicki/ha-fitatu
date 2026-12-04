@@ -148,6 +148,7 @@ class FitatuEntity(CoordinatorEntity[FitatuCoordinator]):
             entry_type=DeviceEntryType.SERVICE,
             name="Fitatu",
             manufacturer="Fitatu",
+            model=None,
             configuration_url="https://www.fitatu.com",
         )
 
