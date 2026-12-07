@@ -299,3 +299,68 @@ async def test_optional_endpoint_failure_does_not_break_summary(
     assert day["totals"]["calories"] == 1520.0
     assert day["water_ml"] is None
     assert day["targets"]["calories"] is None
+
+
+async def test_refresh_falls_back_to_alternate_payload_key_on_401(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    session = async_get_clientsession(hass)
+    new_access = make_jwt({"user_id": USER_ID, "iat": 1700000000, "exp": 1700259200})
+
+    day_url = f"{API_BASE}/diet-and-activity-plan/{USER_ID}/day/2026-11-16"
+    aioclient_mock.get(
+        day_url,
+        side_effect=sequence_side_effect(
+            AiohttpClientMockResponse("GET", day_url, status=401),
+            AiohttpClientMockResponse(
+                "GET", day_url, status=200, json=make_planner_payload(1520.0)
+            ),
+        ),
+    )
+    aioclient_mock.post(
+        REFRESH_URL,
+        side_effect=sequence_side_effect(
+            AiohttpClientMockResponse(
+                "POST", REFRESH_URL, status=401, json={"message": "Missing refresh token"}
+            ),
+            AiohttpClientMockResponse(
+                "POST", REFRESH_URL, status=200, json={"token": new_access}
+            ),
+        ),
+    )
+    aioclient_mock.get(f"{API_BASE}/water/{USER_ID}/2026-11-16", json={"water": {}})
+
+    client = FitatuClient(
+        session,
+        user_id=USER_ID,
+        access_token=ACCESS_TOKEN,
+        refresh_token=REFRESH_TOKEN,
+        retry_base_delay=0.0,
+    )
+    summary = await client.async_get_summary(
+        date(2026, 11, 16), include_targets=False
+    )
+    assert summary["days"][0]["totals"]["calories"] == 1520.0
+    meta = client.token_metadata()
+    assert meta["has_refresh_token"] is True
+    assert meta["jwt_iat"] == "2023-11-14T22:13:20+00:00"
+    assert meta["jwt_exp"] == "2023-11-17T22:13:20+00:00"
+
+
+async def test_http_403_on_data_endpoint_is_upstream_error_not_auth_error(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    session = async_get_clientsession(hass)
+    day_url = f"{API_BASE}/diet-and-activity-plan/{USER_ID}/day/2026-11-16"
+    aioclient_mock.get(day_url, status=403, json={"message": "Forbidden"})
+
+    client = FitatuClient(
+        session,
+        user_id=USER_ID,
+        access_token=ACCESS_TOKEN,
+        refresh_token=REFRESH_TOKEN,
+        retry_max_attempts=1,
+        retry_base_delay=0.0,
+    )
+    with pytest.raises(FitatuUpstreamError):
+        await client.async_get_summary(date(2026, 11, 16), include_targets=False)

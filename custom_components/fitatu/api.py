@@ -7,7 +7,7 @@ import base64
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 import json
 import logging
 import math
@@ -333,6 +333,25 @@ class FitatuClient:
             refresh_token=self._refresh_token,
         )
 
+    def token_metadata(self) -> dict[str, Any]:
+        """Return non-secret session metadata (no token values)."""
+        claims = parse_jwt_payload(self._access_token)
+
+        def _iso_ts(claim: str) -> str | None:
+            raw = claims.get(claim)
+            if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                try:
+                    return datetime.fromtimestamp(float(raw), tz=UTC).isoformat()
+                except (OverflowError, OSError, ValueError):
+                    return None
+            return None
+
+        return {
+            "has_refresh_token": bool(self._refresh_token),
+            "jwt_iat": _iso_ts("iat"),
+            "jwt_exp": _iso_ts("exp"),
+        }
+
     @classmethod
     async def async_login(
         cls,
@@ -421,6 +440,7 @@ class FitatuClient:
 
         last_auth_error: FitatuAuthError | None = None
         for payload in payloads:
+            payload_key = next(iter(payload))
             try:
                 async with self._session.post(
                     url,
@@ -428,15 +448,18 @@ class FitatuClient:
                     headers=headers,
                     timeout=REQUEST_TIMEOUT,
                 ) as response:
-                    if response.status in (400, 422):
+                    if response.status in (400, 401, 403, 422):
+                        detail = await _error_detail(response)
+                        _LOGGER.debug(
+                            "Fitatu token refresh with '%s' rejected (HTTP %s): %s",
+                            payload_key,
+                            response.status,
+                            detail,
+                        )
                         last_auth_error = FitatuAuthError(
-                            f"Token refresh rejected (HTTP {response.status})"
+                            f"Refresh token rejected (HTTP {response.status}): {detail}"
                         )
                         continue
-                    if response.status in (401, 403):
-                        raise FitatuAuthError(
-                            f"Refresh token rejected (HTTP {response.status})"
-                        )
                     if response.status >= 500 or response.status != 200:
                         raise FitatuUpstreamError(
                             f"Token refresh failed with HTTP {response.status}: "
@@ -467,7 +490,11 @@ class FitatuClient:
                 tokens = self.tokens
                 if self._on_tokens_updated is not None:
                     self._on_tokens_updated(tokens)
-                _LOGGER.debug("Refreshed Fitatu access token for user %s", self._user_id)
+                _LOGGER.debug(
+                    "Refreshed Fitatu access token via '%s' for user %s",
+                    payload_key,
+                    self._user_id,
+                )
                 return tokens
 
         if last_auth_error is not None:
@@ -511,9 +538,11 @@ class FitatuClient:
                             params=params,
                             allow_refresh=False,
                         )
-                    if response.status in (401, 403):
+                    if response.status == 401:
+                        detail = await _error_detail(response)
                         raise FitatuAuthError(
-                            f"Fitatu rejected authentication (HTTP {response.status})"
+                            f"Fitatu {method_upper} {path} rejected authentication "
+                            f"(HTTP 401): {detail}"
                         )
                     if (
                         response.status in _RETRYABLE_STATUSES

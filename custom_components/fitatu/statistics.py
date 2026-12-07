@@ -191,9 +191,11 @@ class FitatuStatisticsImporter:
                 payload = await self._client.async_get_summary(
                     start, today, include_targets=False
                 )
-            except FitatuAuthError:
+            except FitatuAuthError as err:
                 # The today coordinator raises ConfigEntryAuthFailed for reauth.
-                _LOGGER.debug("Skipping statistics import: Fitatu session rejected")
+                _LOGGER.warning(
+                    "Skipping Fitatu statistics import (auth failed): %s", err
+                )
                 return
             except FitatuError as err:
                 _LOGGER.warning("Fitatu statistics import failed: %s", err)

@@ -28,12 +28,14 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry with tokens and identifiers redacted."""
     coordinator = entry.runtime_data.coordinator
+    client = entry.runtime_data.client
     data = coordinator.data
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": dict(entry.options),
         },
+        "auth": client.token_metadata(),
         "last_update_success": coordinator.last_update_success,
         "today": None
         if data is None

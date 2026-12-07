@@ -64,6 +64,12 @@ class FitatuCoordinator(DataUpdateCoordinator[FitatuDay]):
         try:
             payload = await self.client.async_get_summary(today)
         except FitatuAuthError as err:
+            _LOGGER.warning(
+                "Fitatu authentication failed (has_refresh_token=%s, jwt_exp=%s): %s",
+                self.client.token_metadata()["has_refresh_token"],
+                self.client.token_metadata()["jwt_exp"],
+                err,
+            )
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
             ) from err
