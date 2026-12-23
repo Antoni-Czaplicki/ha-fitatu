@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 import json
@@ -33,6 +33,9 @@ _LOGGER = logging.getLogger(__name__)
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 _MAX_RETRY_AFTER_SECONDS = 5.0
+# Fitatu sometimes rejects a token it issued moments ago (its `iat` can be ahead
+# of the API servers' clocks), so give a fresh token time before calling it invalid.
+_FRESH_TOKEN_RETRY_DELAYS = (1.0, 2.0, 4.0)
 
 # `/diet-plan/{id}/settings` holds macro goals as energy (kcal) and *Weight (g);
 # the *Percentage fields are the macro split and must not be read as grams.
@@ -300,6 +303,7 @@ class FitatuClient:
         on_tokens_updated: Callable[[FitatuTokens], None] | None = None,
         retry_max_attempts: int = 3,
         retry_base_delay: float = 0.5,
+        fresh_token_retry_delays: Sequence[float] = _FRESH_TOKEN_RETRY_DELAYS,
     ) -> None:
         self._session = session
         self._user_id = str(user_id)
@@ -311,6 +315,7 @@ class FitatuClient:
         self._on_tokens_updated = on_tokens_updated
         self._retry_max_attempts = max(1, int(retry_max_attempts))
         self._retry_base_delay = max(0.0, float(retry_base_delay))
+        self._fresh_token_retry_delays = tuple(fresh_token_retry_delays)
         self._refresh_lock = asyncio.Lock()
 
     @property
@@ -529,15 +534,8 @@ class FitatuClient:
                     timeout=REQUEST_TIMEOUT,
                 ) as response:
                     if response.status == 401 and allow_refresh:
-                        async with self._refresh_lock:
-                            if self._access_token == used_token:
-                                await self._async_refresh_locked()
-                        return await self._async_request(
-                            method_upper,
-                            path,
-                            params=params,
-                            allow_refresh=False,
-                        )
+                        # Leave the context first to free the connection.
+                        break
                     if response.status == 401:
                         detail = await _error_detail(response)
                         raise FitatuAuthError(
@@ -578,9 +576,28 @@ class FitatuClient:
                         await asyncio.sleep(delay)
                     continue
                 raise FitatuConnectionError(str(err) or type(err).__name__) from err
+        else:
+            raise FitatuUpstreamError(
+                f"Fitatu API {method_upper} {path} failed after retries"
+            )
 
-        raise FitatuUpstreamError(
-            f"Fitatu API {method_upper} {path} failed after retries"
+        async with self._refresh_lock:
+            if self._access_token == used_token:
+                await self._async_refresh_locked()
+        for delay in self._fresh_token_retry_delays:
+            try:
+                return await self._async_request(
+                    method_upper, path, params=params, allow_refresh=False
+                )
+            except FitatuAuthError as err:
+                _LOGGER.debug(
+                    "Refreshed Fitatu token not accepted yet, retrying in %s s: %s",
+                    delay,
+                    err,
+                )
+                await asyncio.sleep(delay)
+        return await self._async_request(
+            method_upper, path, params=params, allow_refresh=False
         )
 
     async def _async_optional_get(
