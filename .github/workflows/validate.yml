@@ -39,6 +39,8 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test dependencies
-        run: python -m pip install pytest-homeassistant-custom-component==0.13.375
+        # HA 2026.10.4 pins habluetooth 7.1.2, but pip does not apply HA's constraints
+        # and newer releases break the test plugin's Bluetooth fixtures.
+        run: python -m pip install pytest-homeassistant-custom-component==0.13.375 habluetooth==7.1.2
       - name: Run tests
         run: pytest
