@@ -248,6 +248,64 @@ async def test_concurrent_401_triggers_single_refresh(
     assert len(refresh_calls) == 1
 
 
+@pytest.mark.parametrize("rejections", [1, 3])
+async def test_fresh_token_rejected_briefly_is_retried(
+    hass: HomeAssistant, aioclient_mock, rejections: int
+) -> None:
+    """A just-issued token that Fitatu does not accept yet must not need reauth."""
+    url = f"{API_BASE}/water/{USER_ID}/2026-11-16"
+    new_access = make_jwt({"user_id": USER_ID, "iat": 4})
+    rejected = AiohttpClientMockResponse(
+        "GET", url, status=401, json={"message": "Invalid JWT Token"}
+    )
+    aioclient_mock.get(
+        url,
+        side_effect=sequence_side_effect(
+            *[rejected] * (1 + rejections),
+            AiohttpClientMockResponse(
+                "GET", url, status=200, json={"water": {"waterConsumption": 250}}
+            ),
+        ),
+    )
+    aioclient_mock.post(REFRESH_URL, json={"token": new_access})
+
+    client = FitatuClient(
+        async_get_clientsession(hass),
+        user_id=USER_ID,
+        access_token=ACCESS_TOKEN,
+        refresh_token=REFRESH_TOKEN,
+        fresh_token_retry_delays=(0.0, 0.0, 0.0),
+    )
+    result = await client._async_request("GET", f"/water/{USER_ID}/2026-11-16")
+
+    assert result["water"]["waterConsumption"] == 250
+    refreshes = [c for c in aioclient_mock.mock_calls if str(c[1]) == REFRESH_URL]
+    assert len(refreshes) == 1
+
+
+async def test_fresh_token_rejected_persistently_raises_auth_error(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    url = f"{API_BASE}/water/{USER_ID}/2026-11-16"
+    aioclient_mock.get(url, status=401, json={"message": "Invalid JWT Token"})
+    aioclient_mock.post(
+        REFRESH_URL, json={"token": make_jwt({"user_id": USER_ID, "iat": 5})}
+    )
+    client = FitatuClient(
+        async_get_clientsession(hass),
+        user_id=USER_ID,
+        access_token=ACCESS_TOKEN,
+        refresh_token=REFRESH_TOKEN,
+        fresh_token_retry_delays=(0.0, 0.0),
+    )
+    with pytest.raises(FitatuAuthError, match="Invalid JWT Token"):
+        await client._async_request("GET", f"/water/{USER_ID}/2026-11-16")
+
+    calls = [str(c[1]) for c in aioclient_mock.mock_calls]
+    assert calls.count(url) == 4  # original, then once per delay plus a final try
+    assert calls.count(REFRESH_URL) == 1
+
+
 async def test_refresh_network_error_does_not_raise_auth_error(
     hass: HomeAssistant, aioclient_mock
 ) -> None:
