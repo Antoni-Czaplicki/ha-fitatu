@@ -97,7 +97,7 @@ Tests use `pytest-homeassistant-custom-component` on Python 3.14:
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install pytest-homeassistant-custom-component==0.13.375
+.venv/bin/pip install pytest-homeassistant-custom-component==0.13.375 habluetooth==7.1.2
 .venv/bin/python -m pytest
 ```
 
